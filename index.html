@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Roman numerals</title>
+    <meta name="description" content="Convert numbers to Roman numerals and back" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%237a2e1d'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="demo/demo.css" />
+    <style>
+      :root { --accent: #7a2e1d; }
+      .panel { padding: 1.5rem; }
+      #text { font-size: 1.25rem; }
+      #answer { min-height: 4.5rem; margin: 1.25rem 0 0.5rem; font: 600 clamp(2rem, 9vw, 3.6rem)/1.2 var(--serif); letter-spacing: 0.03em; overflow-wrap: anywhere; }
+      #parts { display: flex; flex-wrap: wrap; gap: 0.4rem; min-height: 3.4rem; margin: 0; padding: 0; list-style: none; }
+      #parts li { padding: 0.25rem 0.7rem; border-radius: 6px; background: #f3e9e4; text-align: center; }
+      #parts b { display: block; font: 600 1.1rem var(--serif); }
+      #parts span { font-size: 0.75rem; color: var(--soft); }
+      .try { margin-top: 1rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Roman numerals</h1>
+      <p class="lede">Type a number from 1 to 3999, or a numeral. It works out which way to go.</p>
+      <section class="panel">
+        <label for="text">Number or numeral</label>
+        <input id="text" type="text" value="1994" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+        <p id="answer" aria-live="polite"></p>
+        <ul id="parts" aria-label="How it breaks down"></ul>
+      </section>
+      <p id="status" class="status" role="status"></p>
+      <div class="row try">
+        <span class="status">Try</span>
+        <button type="button" class="plain">2026</button>
+        <button type="button" class="plain">MCMXCIV</button>
+        <button type="button" class="plain">3888</button>
+        <button type="button" class="plain">IIII</button>
+        <button type="button" class="plain">IC</button>
+      </div>
+      <footer>This page runs the project's own <code>roman.py</code> in your browser with Pyodide. <a href="https://github.com/surya0901/roman-numerals">Source on GitHub</a></footer>
+    </main>
+    <script type="module">
+      import { startPython, reason } from './demo/python.js';
+
+      const $ = (id) => document.getElementById(id);
+      const say = (text, bad = false) => {
+        $('status').textContent = text;
+        $('status').classList.toggle('bad', bad);
+      };
+
+      let python;
+      try {
+        python = await startPython({ files: ['roman.py'], onStatus: say });
+      } catch (error) {
+        say(`Python could not start: ${error.message}. Check your connection and reload.`, true);
+        throw error;
+      }
+
+            // The breakdown uses the same SYMBOLS table and the same greedy order as
+            // to_roman(), one entry per symbol written.
+            const convert = python.runPython(`
+      import json, roman
+
+      def convert(text):
+          answer = roman.convert(text)
+          number = int(answer) if answer.isdigit() else int(text)
+          parts = []
+          for value, symbol in roman.SYMBOLS:
+              count, number = divmod(number, value)
+              parts += [[symbol, value]] * count
+          return json.dumps({"answer": answer, "parts": parts})
+      convert
+      `);
+            function show() {
+              const text = $('text').value.trim();
+              $('parts').textContent = '';
+              $('answer').textContent = '';
+              if (!text) return say('');
+              try {
+                const { answer, parts } = JSON.parse(convert(text));
+                $('answer').textContent = answer;
+                for (const [symbol, value] of parts) {
+                  const li = document.createElement('li');
+                  li.append(Object.assign(document.createElement('b'), { textContent: symbol }), Object.assign(document.createElement('span'), { textContent: value }));
+                  $('parts').append(li);
+                }
+                say('');
+              } catch (error) {
+                say(reason(error), true);
+              }
+            }
+            $('text').addEventListener('input', show);
+            for (const b of document.querySelectorAll('.try button')) b.addEventListener('click', () => { $('text').value = b.textContent; show(); });
+            show();
+    </script>
+  </body>
+</html>
